@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>SafePath AI</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+
+</head>
+
+
+<body>
+    <!-- ===========================
+        TOP NAVIGATION BAR
+============================ -->
+
+<header class="top-navbar">
+
+    <div class="logo">
+
+        <span class="logo-pulse">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="M9 12l2 2 4-4"/>
+            </svg>
+        </span> SafePath AI
+
+    </div>
+
+    <div class="navbar-right">
+
+        <span id="currentTime" class="navbar-clock"></span>
+
+    </div>
+
+<script>
+    function updateNavbarClock() {
+        const el = document.getElementById("currentTime");
+        if (el) {
+            el.innerText = new Date().toLocaleTimeString("en-IN", {
+                hour: "numeric", minute: "2-digit", hour12: true
+            });
+        }
+    }
+    updateNavbarClock();
+    setInterval(updateNavbarClock, 1000);
+</script>
+
+</header>
+
+
+<div class="sidebar">
+    
+
+
+    <h1>SafePath AI</h1>
+
+    <p class="subtitle">
+        Find a safer way to your destination
+    </p>
+
+
+    <div class="search-box">
+
+        <label>Starting point</label>
+
+        <div class="autocomplete-wrapper">
+            <input
+                id="source"
+                type="text"
+                placeholder="Example: Majestic"
+                autocomplete="off"
+                oninput="toggleClearButton('source')"
+            >
+            <button
+                type="button"
+                id="sourceClearBtn"
+                class="clear-input-btn"
+                onclick="clearInput('source')"
+                style="display:none;"
+            >✕</button>
+            <ul id="sourceSuggestions" class="suggestions-list"></ul>
+        </div>
+
+
+        <label>Destination</label>
+
+        <div class="autocomplete-wrapper">
+            <input
+                id="destination"
+                type="text"
+                placeholder="Example: Koramangala"
+                autocomplete="off"
+                oninput="toggleClearButton('destination')"
+            >
+            <button
+                type="button"
+                id="destinationClearBtn"
+                class="clear-input-btn"
+                onclick="clearInput('destination')"
+                style="display:none;"
+            >✕</button>
+            <ul id="destinationSuggestions" class="suggestions-list"></ul>
+        </div>
+
+
+        <label>Travel mode</label>
+
+        <div class="mode-toggle">
+
+            <button
+                type="button"
+                class="mode-btn active"
+                data-mode="driving"
+                onclick="selectMode('driving', this)"
+            >
+                <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-4l2-5h12l3 5v4h-2M5 17a2 2 0 1 0 4 0M5 17h10m4 0a2 2 0 1 1-4 0m4 0h1"/></svg>
+                Car
+            </button>
+
+            <button
+                type="button"
+                class="mode-btn"
+                data-mode="walking"
+                onclick="selectMode('walking', this)"
+            >
+                <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.5"/><path d="M10 21l1.5-6L9 13l1-4.5L13 7l2 2.5 3 1M8 13l-2 2M15 12l2 3-1 6"/></svg>
+                Walk
+            </button>
+
+            <button
+                type="button"
+                class="mode-btn"
+                data-mode="cycling"
+                onclick="selectMode('cycling', this)"
+            >
+                <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17l4-8h5l3 8M10 9h4M12 9l2 8"/></svg>
+                Bike
+            </button>
+
+        </div>
+
+
+        <button
+            type="button"
+            class="trip-profile-toggle"
+            onclick="toggleTripProfile()"
+        >
+            <span>👤 Trip details (optional, improves accuracy)</span>
+            <span id="tripProfileChevron">▾</span>
+        </button>
+
+        <div id="tripProfileSection" class="trip-profile-section" style="display:none;">
+
+            <label>Your age</label>
+            <input
+                id="travelerAge"
+                type="number"
+                min="1" max="120"
+                placeholder="e.g. 22"
+            >
+
+            <label>Driving experience (years)</label>
+            <input
+                id="travelerExperience"
+                type="number"
+                min="0" max="80" step="0.5"
+                placeholder="e.g. 2"
+            >
+
+            <label>Number of people traveling</label>
+            <input
+                id="travelerGroupSize"
+                type="number"
+                min="1" max="20"
+                placeholder="e.g. 1"
+            >
+
+            <label>Travel time</label>
+            <select id="travelTimeSelect" onchange="toggleCustomTimeInput()">
+                <option value="now" selected>Leave now</option>
+                <option value="custom">Choose a time</option>
+            </select>
+
+            <input
+                id="customTravelTime"
+                type="time"
+                style="display:none; margin-top:8px;"
+            >
+
+        </div>
+
+
+        <button onclick="findRoute()">
+    Find Route
+</button>
+        <button class="location-btn" onclick="getCurrentLocation()">
+    📍 Use Current Location
+</button>
+
+    </div>
+
+
+    <div id="loading"></div>
+
+    <div id="result"></div>
+
+    <div id="routeOptions"></div>
+
+
+</div>
+
+
+<div id="navigationPanel" class="navigation-panel">
+
+    <div class="nav-top">
+        <button class="nav-exit-btn" onclick="stopNavigation()">✕</button>
+        <div id="navManeuverIcon" class="nav-maneuver-icon">↑</div>
+        <div class="nav-instruction-block">
+            <div id="navInstruction" class="nav-instruction">Head out</div>
+            <div id="navDistanceToStep" class="nav-sub">-- m</div>
+        </div>
+        <button
+            id="navVoiceToggle"
+            class="nav-voice-btn"
+            onclick="toggleVoice()"
+            title="Toggle voice guidance"
+        ><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+    </div>
+
+    <div class="nav-progress-bar">
+        <div id="navProgressFill" class="nav-progress-fill"></div>
+    </div>
+
+    <div class="nav-bottom">
+        <div class="nav-stat">
+            <span id="navEta" class="nav-stat-value">--</span>
+            <span class="nav-stat-label">min</span>
+        </div>
+        <div class="nav-stat">
+            <span id="navRemainingDistance" class="nav-stat-value">--</span>
+            <span class="nav-stat-label">km left</span>
+        </div>
+        <div class="nav-stat">
+            <span id="navSafetyBadge" class="nav-stat-value">--</span>
+            <span class="nav-stat-label">safety</span>
+        </div>
+    </div>
+
+</div>
+
+
+<div id="mapContainer">
+
+    <div id="map"></div>
+
+    <div class="map-fab-stack">
+
+        <button
+            id="trafficToggleBtn"
+            class="map-fab"
+            onclick="toggleTraffic(this)"
+            title="Show/hide live traffic"
+        ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="8" y="2" width="8" height="16" rx="3"/><circle cx="12" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.3" fill="currentColor" stroke="none"/><path d="M9 22h6"/></svg></button>
+
+        <button
+            id="sosButton"
+            class="map-fab map-fab-sos"
+            onclick="openSosPanel()"
+            title="Emergency / SOS"
+        ><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></button>
+
+        <button
+            id="assistantButton"
+            class="map-fab map-fab-assistant"
+            onclick="openAssistantPanel()"
+            title="Ask for places, restaurants, or reroute"
+        ><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9" cy="13" r="1.3" fill="white" stroke="none"/><circle cx="15" cy="13" r="1.3" fill="white" stroke="none"/><path d="M9 17h6M12 7V4M9 4h6"/><circle cx="12" cy="3" r="1" fill="white" stroke="none"/></svg></button>
+
+    </div>
+
+</div>
+
+
+<!-- ===========================
+    EXPLORE ASSISTANT -- places, restaurants, and safety reroute
+    (Google Places + Directions powered, free, no extra API needed)
+============================ -->
+
+<div id="assistantPanel" class="sos-panel">
+
+    <div class="sos-panel-inner assistant-panel-inner">
+
+        <div class="sos-panel-header">
+            <h2 class="assistant-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><rect x="4" y="7" width="16" height="12" rx="3"/><circle cx="9" cy="13" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.3" fill="currentColor" stroke="none"/><path d="M9 17h6M12 7V4M9 4h6"/><circle cx="12" cy="3" r="1" fill="currentColor" stroke="none"/></svg>
+                Explore Assistant
+            </h2>
+            <button class="nav-exit-btn" onclick="closeAssistantPanel()">✕</button>
+        </div>
+
+        <div id="assistantMessages" class="assistant-messages"></div>
+
+        <div class="assistant-suggestions">
+            <button type="button" onclick="sendAssistantQuickQuery('restaurants nearby')">🍽️ Restaurants</button>
+            <button type="button" onclick="sendAssistantQuickQuery('cafes nearby')">☕ Cafes</button>
+            <button type="button" onclick="sendAssistantQuickQuery('things to do nearby')">🎡 Things to do</button>
+            <button type="button" class="assistant-reroute-btn" onclick="sendAssistantQuickQuery('I feel unsafe, reroute me')">🔀 I feel unsafe</button>
+        </div>
+
+        <div class="road-alert-reply-row">
+
+            <input
+                id="assistantInput"
+                type="text"
+                placeholder="Ask for places, or say 'reroute me'"
+                onkeydown="if(event.key==='Enter') sendAssistantMessage();"
+            >
+
+            <button
+                type="button"
+                class="road-alert-send-btn"
+                onclick="sendAssistantMessage()"
+            >Send</button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ===========================
+    SOS / EMERGENCY PANEL
+============================ -->
+
+<div id="sosPanel" class="sos-panel">
+
+    <div class="sos-panel-inner">
+
+        <div class="sos-panel-header">
+            <h2>🆘 Emergency</h2>
+            <button class="nav-exit-btn" onclick="closeSosPanel()">✕</button>
+        </div>
+
+        <div class="sos-quick-actions">
+            <a class="sos-big-btn" href="tel:112"><svg class="sos-btn-icon" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>112<br><span>Emergency</span></a>
+            <a class="sos-big-btn" href="tel:100"><svg class="sos-btn-icon" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>100<br><span>Police</span></a>
+            <a class="sos-big-btn" href="tel:108"><svg class="sos-btn-icon" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 8h-3V5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3H2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h1a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1zM13 5h4v3h-4z"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg>108<br><span>Ambulance</span></a>
+        </div>
+
+        <h3>Nearest Police Station</h3>
+        <div id="sosPoliceStation">
+            <p class="sos-empty-note">Looking for the nearest station...</p>
+        </div>
+
+        <h3>Alert Your Contacts</h3>
+        <div id="sosContactActions"></div>
+
+        <h3>Manage Emergency Contacts</h3>
+
+        <div class="emergency-contact-form">
+
+            <input
+                id="newContactName"
+                type="text"
+                placeholder="Contact name"
+            >
+            <input
+                id="newContactPhone"
+                type="tel"
+                placeholder="Phone number"
+            >
+            <button type="button" onclick="addEmergencyContact()">
+                + Add Contact
+            </button>
+
+        </div>
+
+        <div id="emergencyContactsList"></div>
+
+    </div>
+
+</div>
+
+
+<!-- ===========================
+    ROAD SAFETY ALERT -- friendly, interactive check-in when
+    entering a genuinely risky stretch (accident/crime history)
+============================ -->
+
+<div id="roadAlertModal" class="are-you-okay-modal">
+
+    <div class="are-you-okay-box road-alert-box">
+
+        <div class="are-you-okay-icon">👋</div>
+
+        <p id="roadAlertMessage" class="road-alert-message">
+            Just a heads up on the road ahead.
+        </p>
+
+        <div class="are-you-okay-buttons">
+
+            <button
+                type="button"
+                class="are-you-okay-ok-btn"
+                onclick="respondRoadAlertButton(true)"
+            >
+                ✅ Yes, I'm okay
+            </button>
+
+            <button
+                type="button"
+                class="are-you-okay-help-btn"
+                onclick="respondRoadAlertButton(false)"
+            >
+                🆘 No, I need help
+            </button>
+
+        </div>
+
+        <div class="road-alert-reply-row">
+
+            <input
+                id="roadAlertReplyText"
+                type="text"
+                placeholder="...or type/say how you're doing"
+                onkeydown="if(event.key==='Enter') respondRoadAlertTyped();"
+            >
+
+            <button
+                type="button"
+                class="road-alert-mic-btn"
+                onclick="startVoiceReply()"
+                title="Reply with your voice"
+            >🎤</button>
+
+            <button
+                type="button"
+                class="road-alert-send-btn"
+                onclick="respondRoadAlertTyped()"
+            >Send</button>
+
+        </div>
+
+        <div id="roadAlertVoiceStatus" class="road-alert-voice-status"></div>
+
+    </div>
+
+</div>
+
+
+<!-- ===========================
+    "ARE YOU OKAY?" STATIONARY CHECK MODAL
+============================ -->
+
+<div id="areYouOkayModal" class="are-you-okay-modal">
+
+    <div class="are-you-okay-box">
+
+        <div class="are-you-okay-icon">⏱️</div>
+
+        <h3>You've been stationary a while</h3>
+
+        <p>Everything okay, or do you need help?</p>
+
+        <div class="are-you-okay-buttons">
+
+            <button
+                type="button"
+                class="are-you-okay-ok-btn"
+                onclick="respondJustTraffic()"
+            >
+                No, just traffic
+            </button>
+
+            <button
+                type="button"
+                class="are-you-okay-help-btn"
+                onclick="respondNeedHelp()"
+            >
+                Yes, I need help
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+<!--
+    Google Maps API key is intentionally embedded here -- this is how
+    Google's client-side Maps JavaScript API is designed to be used.
+    Security comes from restricting the key in Google Cloud Console
+    (HTTP referrer restriction + limiting it to only the APIs this
+    page needs), NOT from hiding it, since a browser-loaded script can
+    always be viewed by anyone regardless.
+-->
+<script
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAUoi7DN1BMOL29fus7C6_v6XWYBlxlRgw&libraries=places&callback=initApp&v=weekly"
+    async
+    defer
+></script>
+
+</body>
+
+</html>
