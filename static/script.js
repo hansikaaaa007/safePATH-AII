@@ -1794,29 +1794,55 @@ function buildLocationShareText(lat, lng) {
 
 function sendLocationSms(phone) {
 
-    let lat, lng;
-
-    if (userMarker) {
-
-        const pos = userMarker.getPosition();
-        lat = pos.lat();
-        lng = pos.lng();
-
-    } else {
-
-        lat = BENGALURU_CENTER.lat;
-        lng = BENGALURU_CENTER.lng;
-
-    }
-
-    const message = buildLocationShareText(lat, lng);
-
     // sms: URI scheme -- opens the device's own messaging app with
     // the message pre-filled; the actual send is a manual tap by
     // design (we can't silently send SMS from a browser, and
     // shouldn't pretend to)
-    window.location.href =
-        `sms:${phone}?body=${encodeURIComponent(message)}`;
+    const openSms = (lat, lng) => {
+
+        const message = buildLocationShareText(lat, lng);
+
+        window.location.href =
+            `sms:${phone}?body=${encodeURIComponent(message)}`;
+
+    };
+
+    // Used only if a fresh GPS fix fails. Never send a made-up
+    // location: fall back to the navigation position, or say so
+    const onFailure = () => {
+
+        if (userMarker) {
+
+            const pos = userMarker.getPosition();
+            openSms(pos.lat(), pos.lng());
+
+        } else {
+
+            alert(
+                "Couldn't get your location. Turn on GPS, allow location " +
+                "access and try again, or call your contact."
+            );
+
+        }
+
+    };
+
+    if (!navigator.geolocation) {
+
+        onFailure();
+        return;
+
+    }
+
+    // Ask for the device's position at the moment of sending
+    navigator.geolocation.getCurrentPosition(
+        (position) => openSms(
+            position.coords.latitude,
+            position.coords.longitude
+        ),
+        onFailure,
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
 
 }
 
@@ -2356,35 +2382,29 @@ function getAssistantSearchLocation() {
 
         }
 
-        if (assistantLastLocation) {
+        // Never make up a location: use the last real fix, or null
+        if (!navigator.geolocation) {
             resolve(assistantLastLocation);
             return;
         }
 
-        if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
 
-            navigator.geolocation.getCurrentPosition(
+            (position) => {
 
-                (position) => {
+                assistantLastLocation = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude
+                };
 
-                    const loc = {
-                        lat: position.coords.latitude,
-                        lng: position.coords.longitude
-                    };
+                resolve(assistantLastLocation);
 
-                    assistantLastLocation = loc;
-                    resolve(loc);
+            },
 
-                },
+            () => resolve(assistantLastLocation),
 
-                () => resolve(BENGALURU_CENTER)
-            );
-
-        } else {
-
-            resolve(BENGALURU_CENTER);
-
-        }
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        );
 
     });
 
@@ -2419,6 +2439,20 @@ async function sendAssistantMessage() {
     const thinkingBubble = addAssistantMessage("bot", "Looking that up...");
 
     const location = await getAssistantSearchLocation();
+
+    if (!location) {
+
+        thinkingBubble.remove();
+
+        addAssistantMessage(
+            "bot",
+            "I couldn't get your location. Turn on GPS, allow location " +
+            "access and ask me again."
+        );
+
+        return;
+
+    }
 
     const placesService = new google.maps.places.PlacesService(map);
 
@@ -2499,6 +2533,21 @@ async function handleAssistantReroute() {
         // Reroute FROM your current live position, not the original
         // starting point -- this is what makes it a real reroute
         const currentPosition = await getAssistantSearchLocation();
+
+        if (!currentPosition) {
+
+            thinkingBubble.remove();
+
+            addAssistantMessage(
+                "bot",
+                "I couldn't get your location, so I can't reroute. Allow " +
+                "location access and try again. If you're in immediate " +
+                "danger, use the SOS button."
+            );
+
+            return;
+
+        }
 
         let directionsResult;
 
